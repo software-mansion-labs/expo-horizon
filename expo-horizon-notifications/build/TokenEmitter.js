@@ -1,5 +1,5 @@
-import { Platform } from 'expo';
 import PushTokenManager from './PushTokenManager';
+import { getDevicePushTokenType } from './utils/getDevicePushTokenType';
 import { warnOfExpoGoPushUsage } from './warnOfExpoGoPushUsage';
 // Web uses SyntheticEventEmitter
 const newTokenEventName = 'onDevicePushToken';
@@ -31,6 +31,12 @@ const newTokenEventName = 'onDevicePushToken';
  */
 export function addPushTokenListener(listener) {
     warnOfExpoGoPushUsage();
-    return PushTokenManager.addListener(newTokenEventName, ({ devicePushToken }) => listener({ data: devicePushToken, type: Platform.OS }));
+    let lastToken;
+    return PushTokenManager.addListener(newTokenEventName, ({ devicePushToken }) => {
+        if (devicePushToken === lastToken)
+            return;
+        lastToken = devicePushToken;
+        listener({ data: devicePushToken, type: getDevicePushTokenType() });
+    });
 }
 //# sourceMappingURL=TokenEmitter.js.map

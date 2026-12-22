@@ -12,7 +12,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         isAndroidBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
-        // isAndroidMotionActivityEnabled omitted: ACTIVITY_RECOGNITION is prohibited on the Horizon Store.
+        // The core plugin removes both activity recognition permissions from the Quest flavor.
         isAndroidMotionActivityEnabled: true,
         locationAlwaysAndWhenInUsePermission:
           'Allow $(PRODUCT_NAME) to access your location for background tracking',

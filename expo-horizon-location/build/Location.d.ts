@@ -1,5 +1,5 @@
 import { type PermissionResponse } from 'expo';
-import type { LocationErrorCallback, LocationCallback, LocationGeocodedAddress, LocationGeocodedLocation, LocationHeadingCallback, LocationHeadingObject, LocationLastKnownOptions, LocationObject, LocationOptions, LocationPermissionResponse, LocationProviderStatus, LocationRegion, LocationSubscription, LocationTaskOptions, MotionActivityCallback, MotionActivityObject, MotionActivityOptions } from './Location.types';
+import type { LocationErrorCallback, LocationCallback, LocationGeocodedAddress, LocationGeocodedLocation, LocationHeadingCallback, LocationHeadingObject, LocationHeadingOptions, LocationLastKnownOptions, LocationObject, LocationOptions, LocationPermissionResponse, LocationProviderStatus, LocationRegion, LocationSubscription, LocationTaskOptions, MotionActivityCallback, MotionActivityObject, MotionActivityOptions, MotionActivityTaskOptions } from './Location.types';
 /**
  * Check status of location providers.
  * @return A promise which fulfills with an object of type [`LocationProviderStatus`](#locationproviderstatus).
@@ -60,12 +60,14 @@ export declare function getHeadingAsync(): Promise<LocationHeadingObject>;
  * [LocationHeadingObject](#locationheadingobject) as the first argument.
  * @param errorHandler This function is called when an error occurs. It receives a string with the
  * error message as the first argument.
+ * @param options An object of type [LocationHeadingOptions](#locationheadingoptions) to configure
+ * the heading updates.
  * @return A promise which fulfills with a [`LocationSubscription`](#locationsubscription) object.
  *
  * @platform android
  * @platform ios
  */
-export declare function watchHeadingAsync(callback: LocationHeadingCallback, errorHandler?: LocationErrorCallback): Promise<LocationSubscription>;
+export declare function watchHeadingAsync(callback: LocationHeadingCallback, errorHandler?: LocationErrorCallback, options?: LocationHeadingOptions): Promise<LocationSubscription>;
 /**
  * Geocode an address string to latitude-longitude location.
  *
@@ -223,6 +225,64 @@ export declare function getMotionActivityAsync({ timeout, }?: MotionActivityOpti
  * @platform ios
  */
 export declare function watchMotionActivityAsync(callback: MotionActivityCallback, errorHandler?: LocationErrorCallback): Promise<LocationSubscription>;
+/**
+ * Registers for receiving motion activity updates that can also come when the app is in the
+ * background or killed, as long as the OS keeps the app process alive.
+ *
+ * On Android, this is delivered the same way as background location and geofencing updates are:
+ * the OS can wake the app process specifically to deliver an activity change, even if it was
+ * killed. On iOS, `CMMotionActivityManager` has no equivalent wake mechanism - updates are only
+ * delivered while the app process happens to be running (for example, kept alive by another
+ * background mode). Use this API in addition to, not instead of, `watchMotionActivityAsync` if
+ * you need updates while the app is in the foreground.
+ *
+ * # Task parameters
+ *
+ * Background motion activity task will be receiving the following data:
+ * - `activity` - An object of type [`MotionActivityObject`](#motionactivityobject).
+ *
+ * @example
+ * ```ts
+ * import * as TaskManager from 'expo-task-manager';
+ *
+ * TaskManager.defineTask(YOUR_TASK_NAME, ({ data: { activity }, error }) => {
+ *   if (error) {
+ *     // check `error.message` for more details.
+ *     return;
+ *   }
+ *   console.log('Received motion activity update', activity);
+ * });
+ * ```
+ *
+ * @param taskName Name of the task receiving motion activity updates.
+ * @param options An object of options passed to the motion activity manager. On Android, set
+ * `foregroundService` to keep the app process (and this task) alive across an app kill, the same
+ * way `startLocationUpdatesAsync` does.
+ *
+ * @return A promise resolving once the task with motion activity updates is registered.
+ *
+ * @platform android
+ * @platform ios
+ */
+export declare function startMotionActivityUpdatesAsync(taskName: string, options?: MotionActivityTaskOptions): Promise<void>;
+/**
+ * Stops motion activity updates for specified task.
+ * @param taskName Name of the background motion activity task to stop.
+ * @return A promise resolving as soon as the task is unregistered.
+ *
+ * @platform android
+ * @platform ios
+ */
+export declare function stopMotionActivityUpdatesAsync(taskName: string): Promise<void>;
+/**
+ * @param taskName Name of the motion activity task to check.
+ * @return A promise which fulfills with boolean value indicating whether the motion activity
+ * task is started or not.
+ *
+ * @platform android
+ * @platform ios
+ */
+export declare function hasStartedMotionActivityUpdatesAsync(taskName: string): Promise<boolean>;
 export declare function isBackgroundLocationAvailableAsync(): Promise<boolean>;
 /**
  * Registers for receiving location updates that can also come when the app is in the background.
@@ -313,9 +373,6 @@ export declare function stopGeofencingAsync(taskName: string): Promise<void>;
  * started or not.
  */
 export declare function hasStartedGeofencingAsync(taskName: string): Promise<boolean>;
-/**
- * Checks if the device is a Horizon device.
- * @return A boolean value indicating whether the device is a Horizon.
- */
+/** Whether the native location module is running on Horizon. */
 export declare const isHorizon: boolean | null;
 //# sourceMappingURL=Location.d.ts.map

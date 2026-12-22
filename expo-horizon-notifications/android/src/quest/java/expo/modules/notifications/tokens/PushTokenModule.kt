@@ -6,8 +6,6 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.notifications.BuildConfig
-import expo.modules.notifications.service.delegates.FirebaseMessagingDelegate.Companion.addTokenListener
-import expo.modules.notifications.tokens.interfaces.FirebaseTokenListener
 import horizon.core.android.driver.coroutines.HorizonServiceConnection
 import horizon.platform.pushnotification.PushNotification
 import horizon.platform.pushnotification.models.PushNotificationResult
@@ -20,20 +18,15 @@ private const val NEW_TOKEN_EVENT_TOKEN_KEY = "devicePushToken"
 private const val REGISTRATION_FAIL_CODE = "E_REGISTRATION_FAILED"
 private const val UNREGISTER_FOR_NOTIFICATIONS_FAIL_CODE = "E_UNREGISTER_FOR_NOTIFICATIONS_FAILED"
 
-class PushTokenModule : Module(), FirebaseTokenListener {
+class PushTokenModule : Module() {
   private companion object {
     private const val APP_ID = BuildConfig.META_HORIZON_APP_ID
 
     private const val TAG = "ExpoHorizonNotifications"
   }
 
-  /**
-   * Callback called when [FirebaseMessagingDelegate] gets notified of a new token.
-   * Emits a [NEW_TOKEN_EVENT_NAME] event.
-   *
-   * @param token New push token.
-   */
-  override fun onNewToken(token: String) {
+  // Only tokens returned by Meta registration belong to the Horizon push service.
+  private fun onNewToken(token: String) {
     runCatching {
       // onNewToken is emitted asynchronously and the module may be destroyed by the time sendEvent is called
       // that would result in an exception
@@ -52,7 +45,6 @@ class PushTokenModule : Module(), FirebaseTokenListener {
     Events("onDevicePushToken")
 
     OnCreate {
-      addTokenListener(this@PushTokenModule)
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       try {
         Log.i(TAG, "Connecting to Horizon Service with APP_ID=$APP_ID")

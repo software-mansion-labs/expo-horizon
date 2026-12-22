@@ -1,3 +1,6 @@
+/**
+ * When the app can read the location, reported by `scope` of a `LocationPermissionResponse`.
+ */
 export var LocationScope;
 (function (LocationScope) {
     /**
@@ -18,6 +21,10 @@ export var LocationScope;
      */
     LocationScope["NOT_GRANTED"] = "notGranted";
 })(LocationScope || (LocationScope = {}));
+/**
+ * Whether the app receives the precise or an approximate location, reported by `accuracy` of a
+ * `LocationPermissionResponse`.
+ */
 export var LocationAccuracy;
 (function (LocationAccuracy) {
     /**

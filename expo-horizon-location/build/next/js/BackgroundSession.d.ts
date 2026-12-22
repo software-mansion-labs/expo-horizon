@@ -11,7 +11,8 @@ import type { BackgroundSessionOptions, BackgroundSessionStatus } from '../types
  * The service keeps the `options` and restarts when the app is closed and reopened. Omitting
  * `options` uses the persisted configuration, or the default one if unset.
  *
- * Does nothing on Android 7 and earlier, where background location is never throttled.
+ * Does nothing on Android 7 and earlier, where background location is never throttled. Does
+ * nothing on iOS, which has no foreground service.
  *
  * A missing `POST_NOTIFICATIONS` permission is not an error. The service still runs, but its
  * notification does not appear in the notification drawer.
@@ -27,7 +28,7 @@ import type { BackgroundSessionOptions, BackgroundSessionStatus } from '../types
  */
 export declare function ensureBackgroundSessionStarted(options?: BackgroundSessionOptions): Promise<void>;
 /**
- * Stops the foreground service and clears the persisted configuration.
+ * Stops the foreground service and clears the persisted configuration. Does nothing on iOS.
  *
  * See [Start a background session](#start-a-background-session).
  *

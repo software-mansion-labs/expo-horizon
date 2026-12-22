@@ -30,7 +30,8 @@ export async function enableLocationServices() {
 /**
  * Tracks whether location services are on, re-reading the switch every time the app returns to the
  * foreground. `enable` calls `enableLocationServices`, so it works on Android only.
- * See [Handle location services turned off](#handle-location-services-turned-off).
+ * See [Handle location services turned off](#handle-location-services-turned-off) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx

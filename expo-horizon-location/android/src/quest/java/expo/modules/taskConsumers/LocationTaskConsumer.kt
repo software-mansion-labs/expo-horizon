@@ -33,13 +33,14 @@ import expo.modules.location.LocationRequest
 import expo.modules.location.records.LocationOptions
 import expo.modules.location.records.LocationResponse
 import expo.modules.location.services.LocationTaskService
-import expo.modules.location.services.LocationTaskService.ServiceBinder
+import expo.modules.location.services.BaseForegroundTaskService
+import expo.modules.location.services.BaseForegroundTaskService.ServiceBinder
 import kotlin.math.abs
 
 class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsInterface?) : TaskConsumer(context, taskManagerUtils), TaskConsumerInterface, LifecycleEventListener {
   private var mTask: TaskInterface? = null
   private var mPendingIntent: PendingIntent? = null
-  private var mService: LocationTaskService? = null
+  private var mService: BaseForegroundTaskService? = null
   private var mServiceConnection: ServiceConnection? = null
   private var mLocationRequest: LocationRequest? = null
   private var mLocationListener: LocationListener? = null
@@ -239,7 +240,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
       try {
         context.startForegroundService(serviceIntent)
       } catch (e: RuntimeException) {
-        if (!LocationTaskService.isStartRejected(e)) {
+        if (!BaseForegroundTaskService.isStartRejected(e)) {
           throw e
         }
         Log.w(TAG, "Foreground location task could not be started", e)
@@ -269,7 +270,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
       try {
         mService?.startForeground(options.getArguments(FOREGROUND_SERVICE_KEY).toBundle())
       } catch (e: RuntimeException) {
-        if (!LocationTaskService.isStartRejected(e)) {
+        if (!BaseForegroundTaskService.isStartRejected(e)) {
           throw e
         }
         Log.w(TAG, "Foreground location task could not be restarted", e)
@@ -292,7 +293,22 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
   }
 
   private fun stopForegroundService() {
-    mService?.stop()
+    val service = mService
+    if (service != null) {
+      service.stop()
+      return
+    }
+    // A bind from this process is in flight. onServiceConnected stops the service
+    // after onStartCommand calls startForeground. stopService before that can crash the app.
+    if (mServiceConnection != null) {
+      return
+    }
+    // LocationTaskService is shared. Only a task that requested it should stop it.
+    val task = mTask ?: return
+    if (!shouldUseForegroundService(task.options)) {
+      return
+    }
+    context.stopService(Intent(context, LocationTaskService::class.java))
   }
 
   private fun deferLocations(locations: List<Location>) {

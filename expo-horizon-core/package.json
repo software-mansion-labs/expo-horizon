@@ -1,6 +1,6 @@
 {
   "name": "expo-horizon-core",
-  "version": "58.1.0",
+  "version": "59.0.0",
   "description": "ExpoHorizon common features.",
   "main": "build/index.js",
   "types": "build/index.d.ts",
@@ -45,8 +45,8 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "expo-module-scripts": "^56.0.8",
-    "expo": "~58.1.0",
-    "react-native": "0.88.1"
+    "expo": "~59.0.6",
+    "react-native": "0.89.1"
   },
   "peerDependencies": {
     "expo": "*",

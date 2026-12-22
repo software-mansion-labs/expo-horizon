@@ -117,15 +117,17 @@ export async function getHeadingAsync() {
  * [LocationHeadingObject](#locationheadingobject) as the first argument.
  * @param errorHandler This function is called when an error occurs. It receives a string with the
  * error message as the first argument.
+ * @param options An object of type [LocationHeadingOptions](#locationheadingoptions) to configure
+ * the heading updates.
  * @return A promise which fulfills with a [`LocationSubscription`](#locationsubscription) object.
  *
  * @platform android
  * @platform ios
  */
-export async function watchHeadingAsync(callback, errorHandler) {
+export async function watchHeadingAsync(callback, errorHandler, options) {
     const watchId = HeadingSubscriber.registerCallback(callback);
     errorHandler && LocationErrorSubscriber.registerCallbackForId(watchId, errorHandler);
-    await ExpoLocation.watchDeviceHeading(watchId);
+    await ExpoLocation.watchDeviceHeading(watchId, options ?? {});
     return {
         remove() {
             HeadingSubscriber.unregisterCallback(watchId);
@@ -391,14 +393,82 @@ export async function watchMotionActivityAsync(callback, errorHandler) {
         },
     };
 }
+// --- Background motion activity
+/**
+ * Registers for receiving motion activity updates that can also come when the app is in the
+ * background or killed, as long as the OS keeps the app process alive.
+ *
+ * On Android, this is delivered the same way as background location and geofencing updates are:
+ * the OS can wake the app process specifically to deliver an activity change, even if it was
+ * killed. On iOS, `CMMotionActivityManager` has no equivalent wake mechanism - updates are only
+ * delivered while the app process happens to be running (for example, kept alive by another
+ * background mode). Use this API in addition to, not instead of, `watchMotionActivityAsync` if
+ * you need updates while the app is in the foreground.
+ *
+ * # Task parameters
+ *
+ * Background motion activity task will be receiving the following data:
+ * - `activity` - An object of type [`MotionActivityObject`](#motionactivityobject).
+ *
+ * @example
+ * ```ts
+ * import * as TaskManager from 'expo-task-manager';
+ *
+ * TaskManager.defineTask(YOUR_TASK_NAME, ({ data: { activity }, error }) => {
+ *   if (error) {
+ *     // check `error.message` for more details.
+ *     return;
+ *   }
+ *   console.log('Received motion activity update', activity);
+ * });
+ * ```
+ *
+ * @param taskName Name of the task receiving motion activity updates.
+ * @param options An object of options passed to the motion activity manager. On Android, set
+ * `foregroundService` to keep the app process (and this task) alive across an app kill, the same
+ * way `startLocationUpdatesAsync` does.
+ *
+ * @return A promise resolving once the task with motion activity updates is registered.
+ *
+ * @platform android
+ * @platform ios
+ */
+export async function startMotionActivityUpdatesAsync(taskName, options = {}) {
+    _validate(taskName, 'Background motion activity');
+    await ExpoLocation.startMotionActivityUpdatesAsync(taskName, options);
+}
+/**
+ * Stops motion activity updates for specified task.
+ * @param taskName Name of the background motion activity task to stop.
+ * @return A promise resolving as soon as the task is unregistered.
+ *
+ * @platform android
+ * @platform ios
+ */
+export async function stopMotionActivityUpdatesAsync(taskName) {
+    _validate(taskName, 'Background motion activity');
+    await ExpoLocation.stopMotionActivityUpdatesAsync(taskName);
+}
+/**
+ * @param taskName Name of the motion activity task to check.
+ * @return A promise which fulfills with boolean value indicating whether the motion activity
+ * task is started or not.
+ *
+ * @platform android
+ * @platform ios
+ */
+export async function hasStartedMotionActivityUpdatesAsync(taskName) {
+    _validate(taskName, 'Background motion activity');
+    return ExpoLocation.hasStartedMotionActivityUpdatesAsync(taskName);
+}
 // --- Background location updates
-function _validate(taskName) {
+function _validate(taskName, featureName) {
     if (!taskName || typeof taskName !== 'string') {
         throw new Error(`\`taskName\` must be a non-empty string. Got ${taskName} instead.`);
     }
     if (isRunningInExpoGo()) {
         if (!warnAboutExpoGoDisplayed) {
-            const message = 'Background location is limited in Expo Go:\n' +
+            const message = `${featureName} is limited in Expo Go:\n` +
                 'On Android, it is not available at all.\n' +
                 'On iOS, it works when running in the Simulator.\n' +
                 'You can use this API, and all others, in a development build. Learn more: https://expo.fyi/dev-client.';
@@ -440,7 +510,7 @@ export async function isBackgroundLocationAvailableAsync() {
  * @return A promise resolving once the task with location updates is registered.
  */
 export async function startLocationUpdatesAsync(taskName, options = { accuracy: LocationAccuracy.Balanced }) {
-    _validate(taskName);
+    _validate(taskName, 'Background location');
     await ExpoLocation.startLocationUpdatesAsync(taskName, options);
 }
 // @needsAudit
@@ -450,7 +520,7 @@ export async function startLocationUpdatesAsync(taskName, options = { accuracy: 
  * @return A promise resolving as soon as the task is unregistered.
  */
 export async function stopLocationUpdatesAsync(taskName) {
-    _validate(taskName);
+    _validate(taskName, 'Background location');
     await ExpoLocation.stopLocationUpdatesAsync(taskName);
 }
 // @needsAudit
@@ -460,7 +530,7 @@ export async function stopLocationUpdatesAsync(taskName) {
  * started or not.
  */
 export async function hasStartedLocationUpdatesAsync(taskName) {
-    _validate(taskName);
+    _validate(taskName, 'Background location');
     return ExpoLocation.hasStartedLocationUpdatesAsync(taskName);
 }
 // --- Geofencing
@@ -518,7 +588,7 @@ function _validateRegions(regions) {
  * ```
  */
 export async function startGeofencingAsync(taskName, regions = []) {
-    _validate(taskName);
+    _validate(taskName, 'Geofencing');
     _validateRegions(regions);
     await ExpoLocation.startGeofencingAsync(taskName, { regions });
 }
@@ -530,7 +600,7 @@ export async function startGeofencingAsync(taskName, regions = []) {
  * @return A promise resolving as soon as the task is unregistered.
  */
 export async function stopGeofencingAsync(taskName) {
-    _validate(taskName);
+    _validate(taskName, 'Geofencing');
     await ExpoLocation.stopGeofencingAsync(taskName);
 }
 // @needsAudit
@@ -540,12 +610,9 @@ export async function stopGeofencingAsync(taskName) {
  * started or not.
  */
 export async function hasStartedGeofencingAsync(taskName) {
-    _validate(taskName);
+    _validate(taskName, 'Geofencing');
     return ExpoLocation.hasStartedGeofencingAsync(taskName);
 }
-/**
- * Checks if the device is a Horizon device.
- * @return A boolean value indicating whether the device is a Horizon.
- */
+/** Whether the native location module is running on Horizon. */
 export const isHorizon = ExpoLocation ? ExpoLocation.isHorizon : null;
 //# sourceMappingURL=Location.js.map

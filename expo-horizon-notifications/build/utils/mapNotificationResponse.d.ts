@@ -19,6 +19,7 @@ export declare const mapNotificationResponse: (response: NotificationResponse) =
                 data?: Record<string, unknown>;
                 categoryIdentifier: string | null;
                 sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+                image: string | null;
             } & import("..").NotificationContentIos) | ({
                 title: string | null;
                 subtitle: string | null;
@@ -26,6 +27,7 @@ export declare const mapNotificationResponse: (response: NotificationResponse) =
                 data?: Record<string, unknown>;
                 categoryIdentifier: string | null;
                 sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+                image: string | null;
             } & import("..").NotificationContentAndroid);
             identifier: string;
             trigger: import("..").NotificationTrigger;
@@ -53,6 +55,7 @@ export declare const mapNotification: (notification: Notification) => {
             data?: Record<string, unknown>;
             categoryIdentifier: string | null;
             sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+            image: string | null;
         } & import("..").NotificationContentIos) | ({
             title: string | null;
             subtitle: string | null;
@@ -60,6 +63,7 @@ export declare const mapNotification: (notification: Notification) => {
             data?: Record<string, unknown>;
             categoryIdentifier: string | null;
             sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+            image: string | null;
         } & import("..").NotificationContentAndroid);
         identifier: string;
         trigger: import("..").NotificationTrigger;
@@ -83,6 +87,7 @@ export declare const mapNotificationRequest: (request: NotificationRequest) => {
         data?: Record<string, unknown>;
         categoryIdentifier: string | null;
         sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+        image: string | null;
     } & import("..").NotificationContentIos) | ({
         title: string | null;
         subtitle: string | null;
@@ -90,6 +95,7 @@ export declare const mapNotificationRequest: (request: NotificationRequest) => {
         data?: Record<string, unknown>;
         categoryIdentifier: string | null;
         sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+        image: string | null;
     } & import("..").NotificationContentAndroid);
     identifier: string;
     trigger: import("..").NotificationTrigger;
@@ -109,6 +115,7 @@ export declare const mapNotificationContent: (content: NotificationContent) => (
     data?: Record<string, unknown>;
     categoryIdentifier: string | null;
     sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+    image: string | null;
 } & import("..").NotificationContentIos) | ({
     title: string | null;
     subtitle: string | null;
@@ -116,5 +123,6 @@ export declare const mapNotificationContent: (content: NotificationContent) => (
     data?: Record<string, unknown>;
     categoryIdentifier: string | null;
     sound: "default" | "defaultCritical" | "custom" | "defaultRingtone" | null;
+    image: string | null;
 } & import("..").NotificationContentAndroid);
 //# sourceMappingURL=mapNotificationResponse.d.ts.map

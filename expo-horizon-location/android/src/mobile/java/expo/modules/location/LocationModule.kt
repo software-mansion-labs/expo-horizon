@@ -28,7 +28,6 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.ActivityRecognition
 import com.google.android.gms.location.ActivityRecognitionResult
-import com.google.android.gms.location.DetectedActivity
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
@@ -49,22 +48,20 @@ import expo.modules.location.records.GeocodeResponse
 import expo.modules.location.records.GeofencingOptions
 import expo.modules.location.records.Heading
 import expo.modules.location.records.HeadingEventResponse
+import expo.modules.location.records.HeadingOptions
 import expo.modules.location.records.LocationLastKnownOptions
 import expo.modules.location.records.LocationOptions
 import expo.modules.location.records.LocationProviderStatus
 import expo.modules.location.records.LocationResponse
 import expo.modules.location.records.LocationTaskOptions
-import expo.modules.location.records.MotionActivitiesRecord
-import expo.modules.location.records.MotionActivityConfidence
-import expo.modules.location.records.MotionActivityObjectRecord
-import expo.modules.location.records.MotionActivityStateRecord
-import expo.modules.location.records.MotionActivityType
+import expo.modules.location.records.MotionActivityTaskOptions
 import expo.modules.location.records.PermissionDetailsLocationAndroid
 import expo.modules.location.records.PermissionRequestResponse
 import expo.modules.location.records.ReverseGeocodeLocation
 import expo.modules.location.records.ReverseGeocodeResponse
 import expo.modules.location.taskConsumers.GeofencingTaskConsumer
 import expo.modules.location.taskConsumers.LocationTaskConsumer
+import expo.modules.location.taskConsumers.MotionActivityTaskConsumer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -75,10 +72,11 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.abs
 
+private class LocationWatch(val request: LocationRequest, val callback: LocationCallback)
+
 class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   private var mGeofield: GeomagneticField? = null
-  private val mLocationCallbacks = HashMap<Int, LocationCallback>()
-  private val mLocationRequests = HashMap<Int, LocationRequest>()
+  private val mLocationWatches = HashMap<Int, LocationWatch>()
   private var mPendingLocationRequests = ArrayList<LocationActivityResultListener>()
   private lateinit var mContext: Context
   private lateinit var mSensorManager: SensorManager
@@ -92,6 +90,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   private var mAccuracy = 0
   private var mLastUpdate: Long = 0
   private var mGeocoderPaused = false
+  private var mHeadingFilterDegrees: Double? = null
 
   // Motion activity
   private val mMotionActivityWatchIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
@@ -100,24 +99,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   private val mMotionActivityReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       val result = ActivityRecognitionResult.extractResult(intent) ?: return
-
-      // When multiple Android types map to the same unified type
-      // (e.g. WALKING + ON_FOOT -> walking), take the highest confidence.
-      val confidenceByType = result.probableActivities
-        .groupBy { it.toMotionActivityType() }
-        .mapValues { (_, activities) -> activities.maxOf { it.confidence } }
-
-      val activity = MotionActivityObjectRecord(
-        activities = MotionActivitiesRecord(
-          automotive = confidenceByType.stateFor(MotionActivityType.AUTOMOTIVE),
-          cycling = confidenceByType.stateFor(MotionActivityType.CYCLING),
-          running = confidenceByType.stateFor(MotionActivityType.RUNNING),
-          walking = confidenceByType.stateFor(MotionActivityType.WALKING),
-          stationary = confidenceByType.stateFor(MotionActivityType.STATIONARY),
-          unknown = confidenceByType.stateFor(MotionActivityType.UNKNOWN)
-        ),
-        timestamp = System.currentTimeMillis().toDouble()
-      )
+      val activity = LocationHelpers.motionActivityRecordFromResult(result)
       for (id in mMotionActivityWatchIds) {
         sendEvent(MOTION_ACTIVITY_EVENT_NAME, mapOf("watchId" to id, "activity" to activity))
       }
@@ -222,8 +204,9 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
       return@AsyncFunction getProviderStatus()
     }
 
-    AsyncFunction("watchDeviceHeading") { watchId: Int ->
+    AsyncFunction("watchDeviceHeading") { watchId: Int, options: HeadingOptions ->
       mHeadingId = watchId
+      mHeadingFilterDegrees = options.headingFilter
       return@AsyncFunction startHeadingUpdate()
     }
 
@@ -332,7 +315,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
         throw ForegroundServiceStartNotAllowedException()
       }
 
-      if (shouldUseForegroundService && !hasForegroundServicePermissions()) {
+      if (shouldUseForegroundService && !hasForegroundServicePermissions(Manifest.permission.FOREGROUND_SERVICE_LOCATION)) {
         throw ForegroundServicePermissionsException()
       }
 
@@ -373,6 +356,32 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
       mTaskManager.unregisterTask(taskName, GeofencingTaskConsumer::class.java)
       return@AsyncFunction
+    }
+
+    AsyncFunction("startMotionActivityUpdatesAsync") { taskName: String, options: MotionActivityTaskOptions ->
+      val shouldUseForegroundService = options.foregroundService != null
+
+      if (isMissingActivityRecognitionPermission()) {
+        throw MotionActivityUnauthorizedException()
+      }
+      if (!AppForegroundedSingleton.isForegrounded && shouldUseForegroundService) {
+        throw ForegroundServiceStartNotAllowedException()
+      }
+      if (shouldUseForegroundService && !hasForegroundServicePermissions(Manifest.permission.FOREGROUND_SERVICE_HEALTH)) {
+        throw ForegroundServicePermissionsException()
+      }
+
+      mTaskManager.registerTask(taskName, MotionActivityTaskConsumer::class.java, options.toMutableMap())
+      return@AsyncFunction
+    }
+
+    AsyncFunction("stopMotionActivityUpdatesAsync") { taskName: String ->
+      mTaskManager.unregisterTask(taskName, MotionActivityTaskConsumer::class.java)
+      return@AsyncFunction
+    }
+
+    AsyncFunction("hasStartedMotionActivityUpdatesAsync") { taskName: String ->
+      return@AsyncFunction mTaskManager.taskHasConsumerOfClass(taskName, MotionActivityTaskConsumer::class.java)
     }
 
     OnActivityEntersForeground {
@@ -533,8 +542,9 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
     if (requestId != null) {
       // Save location callback and request so we will be able to pause/resume receiving updates.
-      mLocationCallbacks[requestId] = locationCallback
-      mLocationRequests[requestId] = locationRequest
+      synchronized(mLocationWatches) {
+        mLocationWatches[requestId] = LocationWatch(locationRequest, locationCallback)
+      }
     }
 
     try {
@@ -654,7 +664,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
       // Make sure Delta is big enough to warrant an update
       // Currently: 50ms and ~2 degrees of change (android has a lot of useless updates block up the sending)
-      if (abs(orientation[0] - mLastAzimuth) > DEGREE_DELTA && System.currentTimeMillis() - mLastUpdate > TIME_DELTA) {
+      if (abs(orientation[0] - mLastAzimuth) > headingDegreeDelta() && System.currentTimeMillis() - mLastUpdate > TIME_DELTA) {
         mLastAzimuth = orientation[0]
         mLastUpdate = System.currentTimeMillis()
         val magneticNorth: Float = calcMagNorth(orientation[0])
@@ -686,6 +696,15 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     return (azimuthDeg + 360) % 360
   }
 
+  private fun headingDegreeDelta(): Double {
+    val degrees = mHeadingFilterDegrees ?: return DEGREE_DELTA
+    // 0 or negative disables the degree gate, leaving only the time rate limit.
+    if (degrees <= 0.0) {
+      return 0.0
+    }
+    return Math.toRadians(degrees)
+  }
+
   private fun calcTrueNorth(magNorth: Float): Float {
     // Need to request geo location info to calculate true north
     val geofield = mGeofield.takeIf { !isMissingForegroundPermissions() } ?: return -1f
@@ -704,6 +723,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     mHeadingId = 0
     mLastAzimuth = 0f
     mAccuracy = 0
+    mHeadingFilterDegrees = null
   }
 
   private fun resumeGeocoder() {
@@ -725,32 +745,30 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     if (Geocoder.isPresent() && !isMissingForegroundPermissions()) {
       mGeocoderPaused = true
     }
-    for (requestId in mLocationCallbacks.keys) {
-      pauseLocationUpdatesForRequest(requestId)
-    }
-  }
-
-  private fun pauseLocationUpdatesForRequest(requestId: Int) {
-    val locationCallback = mLocationCallbacks[requestId]
-    if (locationCallback != null) {
-      mLocationProvider.removeLocationUpdates(locationCallback)
+    synchronized(mLocationWatches) {
+      for (watch in mLocationWatches.values) {
+        mLocationProvider.removeLocationUpdates(watch.callback)
+      }
     }
   }
 
   private fun removeLocationUpdatesForRequest(requestId: Int) {
-    pauseLocationUpdatesForRequest(requestId)
-    mLocationCallbacks.remove(requestId)
-    mLocationRequests.remove(requestId)
+    synchronized(mLocationWatches) {
+      val watch = mLocationWatches.remove(requestId)
+      if (watch != null) {
+        mLocationProvider.removeLocationUpdates(watch.callback)
+      }
+    }
   }
 
   private fun resumeLocationUpdates() {
-    for (requestId in mLocationCallbacks.keys) {
-      val locationCallback = mLocationCallbacks[requestId] ?: return
-      val locationRequest = mLocationRequests[requestId] ?: return
-      try {
-        mLocationProvider.requestLocationUpdates(locationRequest, locationCallback, Looper.myLooper())
-      } catch (e: SecurityException) {
-        Log.e(TAG, "Error occurred while resuming location updates: $e")
+    synchronized(mLocationWatches) {
+      for (watch in mLocationWatches.values) {
+        try {
+          mLocationProvider.requestLocationUpdates(watch.request, watch.callback, Looper.myLooper())
+        } catch (e: SecurityException) {
+          Log.e(TAG, "Error occurred while resuming location updates: $e")
+        }
       }
     }
   }
@@ -786,12 +804,22 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       suspendCancellableCoroutine { continuation ->
-        Geocoder(mContext, Locale.getDefault()).getFromLocationName(address, 1) { addresses ->
-          val results = addresses
-            .filterNotNull()
-            .mapNotNull { address -> address.toGeocodeResponse() }
-          continuation.resume(results)
-        }
+        Geocoder(mContext, Locale.getDefault()).getFromLocationName(
+          address,
+          1,
+          object : Geocoder.GeocodeListener {
+            override fun onGeocode(addresses: MutableList<Address?>) {
+              val results = addresses
+                .filterNotNull()
+                .mapNotNull { address -> address.toGeocodeResponse() }
+              continuation.resume(results)
+            }
+
+            override fun onError(errorMessage: String?) {
+              continuation.resumeWithException(GeocodeException(errorMessage))
+            }
+          }
+        )
       }
     } else {
       withContext(Dispatchers.IO) {
@@ -830,14 +858,25 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       suspendCancellableCoroutine { continuation ->
-        Geocoder(mContext, Locale.getDefault()).getFromLocation(androidLocation.latitude, androidLocation.longitude, 1) { addresses ->
-          val results = addresses.mapNotNull { address ->
-            address?.let {
-              ReverseGeocodeResponse(address)
+        Geocoder(mContext, Locale.getDefault()).getFromLocation(
+          androidLocation.latitude,
+          androidLocation.longitude,
+          1,
+          object : Geocoder.GeocodeListener {
+            override fun onGeocode(addresses: MutableList<Address?>) {
+              val results = addresses.mapNotNull { address ->
+                address?.let {
+                  ReverseGeocodeResponse(address)
+                }
+              }
+              continuation.resume(results)
+            }
+
+            override fun onError(errorMessage: String?) {
+              continuation.resumeWithException(GeocodeException(errorMessage))
             }
           }
-          continuation.resume(results)
-        }
+        )
       }
     } else {
       withContext(Dispatchers.IO) {
@@ -988,27 +1027,6 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     return false
   }
 
-  private fun DetectedActivity.toMotionActivityType(): MotionActivityType = when (type) {
-    DetectedActivity.IN_VEHICLE -> MotionActivityType.AUTOMOTIVE
-    DetectedActivity.ON_BICYCLE -> MotionActivityType.CYCLING
-    DetectedActivity.RUNNING -> MotionActivityType.RUNNING
-    DetectedActivity.WALKING, DetectedActivity.ON_FOOT -> MotionActivityType.WALKING
-    DetectedActivity.STILL -> MotionActivityType.STATIONARY
-    else -> MotionActivityType.UNKNOWN
-  }
-
-  private fun Map<MotionActivityType, Int>.stateFor(type: MotionActivityType): MotionActivityStateRecord {
-    val raw = getOrDefault(type, 0)
-    return MotionActivityStateRecord(
-      detected = raw >= 50,
-      confidence = when {
-        raw >= 75 -> MotionActivityConfidence.HIGH
-        raw >= 50 -> MotionActivityConfidence.MEDIUM
-        else -> MotionActivityConfidence.LOW
-      }
-    )
-  }
-
   // endregion
 
   //region private methods
@@ -1023,15 +1041,18 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     } ?: throw Exceptions.AppContextLost()
   }
 
-  private fun hasForegroundServicePermissions(): Boolean {
+  /**
+   * Checks whether the app can run a foreground service typed as [typedForegroundServicePermission]
+   * (e.g. `FOREGROUND_SERVICE_LOCATION`, `FOREGROUND_SERVICE_HEALTH`).
+   */
+  private fun hasForegroundServicePermissions(typedForegroundServicePermission: String): Boolean {
     appContext.permissions?.let {
       return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val canAccessForegroundServiceLocation = it.hasGrantedPermissions(Manifest.permission.FOREGROUND_SERVICE_LOCATION)
+        val canAccessTypedForegroundService = it.hasGrantedPermissions(typedForegroundServicePermission)
         val canAccessForegroundService = it.hasGrantedPermissions(Manifest.permission.FOREGROUND_SERVICE)
-        canAccessForegroundService && canAccessForegroundServiceLocation
+        canAccessForegroundService && canAccessTypedForegroundService
       } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        val canAccessForegroundService = it.hasGrantedPermissions(Manifest.permission.FOREGROUND_SERVICE)
-        canAccessForegroundService
+        it.hasGrantedPermissions(Manifest.permission.FOREGROUND_SERVICE)
       } else {
         true
       }

@@ -4,4 +4,5 @@ export declare const NativeLocationProvider: typeof import(".").NativeLocationPr
 export declare const NativePositionWatchHandle: typeof import(".").NativePositionWatchHandleClass;
 export declare const NativeLocationUpdatesHandle: typeof import(".").NativeLocationUpdatesHandleClass;
 export declare const NativeBackgroundSession: typeof import(".").NativeBackgroundSessionClass;
+export declare const NativeGeofencingHandle: typeof import(".").NativeGeofencingHandleClass;
 //# sourceMappingURL=NativeLocationModuleNext.d.ts.map
