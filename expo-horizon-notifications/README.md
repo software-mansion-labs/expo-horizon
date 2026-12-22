@@ -11,7 +11,7 @@ You can choose which implementation to use with the `quest` / `mobile` build var
 
 ## Prerequisites
 
-- Expo SDK 58 or later (`expo` package version 58.1.0+)
+- Expo SDK 59 or later (`expo` package version 59.0.6+)
 - `expo-horizon-core` package installed. See [expo-horizon-core](../expo-horizon-core/README.md) for more details
 
 ## Usage
@@ -61,34 +61,41 @@ import * as Notifications from 'expo-horizon-notifications';
 
 > **Important:** The `quest` build variants are intended specifically for Meta Quest devices. Using them on standard Android devices is not recommended, as certain features may be unsupported or behave differently.
 
+## SDK 59 migration
+
+- On iOS, `Notification.date` is already in milliseconds. Remove any multiplication by 1,000.
+- Register the full category list with `setNotificationCategoriesAsync`. Re-register categories after an Android native downgrade.
+- Each push token listener skips repeated values. On Quest, both the listener and `getDevicePushTokenAsync` identify Meta tokens as `horizon`.
+- Use a local file URI in `content.image` for scheduled notifications. The system controls how the image is displayed.
+
 ## Additional features
 
 You might need additional features like `isHorizonDevice` or `isHorizonBuild` to check if the device is a Meta Horizon device. See [expo-horizon-core](../expo-horizon-core/README.md) for more details.
 
 ## Features supported on Meta Horizon OS
 
-| Function Name                                                                    | Horizon OS              | Notes                                                                                                         | Requirements   |
-| -------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
-| `addPushTokenListener`                                                           | ✅ Supported (v0.0.11+) | Supported, but still in the testing phase.                                                                    | `horizonAppId` |
-| `getDevicePushTokenAsync`                                                        | ✅ Supported (v0.0.11+) | Supported, but still in the testing phase.                                                                    | `horizonAppId` |
-| `getExpoPushTokenAsync`                                                          | ❌ Not supported        | Currently, support for the Expo Push Service is not planned.                                                  |                |
-| `addNotificationReceivedListener` <br> `addNotificationResponseReceivedListener` | ✅ Supported            |                                                                                                               |                |
-| `addNotificationsDroppedListener` <br> `useLastNotificationResponse`             | ✅ Supported            |                                                                                                               |                |
-| `setNotificationHandler`                                                         | ✅ Supported            |                                                                                                               |                |
-| `registerTaskAsync` <br> `unregisterTaskAsync`                                   | ✅ Supported            |                                                                                                               |                |
-| `getPermissionsAsync` <br> `requestPermissionsAsync`                             | ✅ Supported            |                                                                                                               |                |
-| `getBadgeCountAsync` <br> `setBadgeCountAsync`                                   | ❌ Not supported        | The [underlying library](https://github.com/leolin310148/ShortcutBadger) does not support this functionality. |                |
-| `cancelAllScheduledNotificationsAsync` <br> `cancelScheduledNotificationAsync`   | ✅ Supported            |                                                                                                               |                |
-| `getAllScheduledNotificationsAsync`                                              | ✅ Supported            |                                                                                                               |                |
-| `getNextTriggerDateAsync`                                                        | ✅ Supported            |                                                                                                               |                |
-| `scheduleNotificationAsync`                                                      | ✅ Supported            |                                                                                                               |                |
-| `dismissAllNotificationsAsync` <br> `dismissNotificationAsync`                   | ✅ Supported            |                                                                                                               |                |
-| `getPresentedNotificationsAsync`                                                 | ✅ Supported            |                                                                                                               |                |
-| Manage notification channels                                                     | 🔍 Not tested yet       |                                                                                                               |                |
-| Manage notification categories (interactive notifications)                       | 🔍 Not tested yet       |                                                                                                               |                |
-| `clearLastNotificationResponse` <br> `clearLastNotificationResponseAsync`        | ✅ Supported            |                                                                                                               |                |
-| `getLastNotificationResponse` <br> `getLastNotificationResponseAsync`            | ✅ Supported            |                                                                                                               |                |
-| `unregisterForNotificationsAsync`                                                | ❌ Not supported        |                                                                                                               |                |
+| Function Name                                                                    | Horizon OS              | Notes                                                                                                 | Requirements   |
+| -------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- | -------------- |
+| `addPushTokenListener`                                                           | ✅ Supported (v0.0.11+) | Supported, but still in the testing phase.                                                            | `horizonAppId` |
+| `getDevicePushTokenAsync`                                                        | ✅ Supported (v0.0.11+) | Supported, but still in the testing phase.                                                            | `horizonAppId` |
+| `getExpoPushTokenAsync`                                                          | ❌ Not supported        | Currently, support for the Expo Push Service is not planned.                                          |                |
+| `addNotificationReceivedListener` <br> `addNotificationResponseReceivedListener` | ✅ Supported            |                                                                                                       |                |
+| `addNotificationsDroppedListener` <br> `useLastNotificationResponse`             | ✅ Supported            |                                                                                                       |                |
+| `setNotificationHandler`                                                         | ✅ Supported            |                                                                                                       |                |
+| `registerTaskAsync` <br> `unregisterTaskAsync`                                   | ✅ Supported            |                                                                                                       |                |
+| `getPermissionsAsync` <br> `requestPermissionsAsync`                             | ✅ Supported            |                                                                                                       |                |
+| `getBadgeCountAsync` <br> `setBadgeCountAsync`                                   | ❌ Not supported        | Reads return 0. Nonzero writes return false. Setting 0 dismisses notifications.                       |                |
+| `cancelAllScheduledNotificationsAsync` <br> `cancelScheduledNotificationAsync`   | ✅ Supported            |                                                                                                       |                |
+| `getAllScheduledNotificationsAsync`                                              | ✅ Supported            |                                                                                                       |                |
+| `getNextTriggerDateAsync`                                                        | ✅ Supported            |                                                                                                       |                |
+| `scheduleNotificationAsync`                                                      | ✅ Supported            |                                                                                                       |                |
+| `dismissAllNotificationsAsync` <br> `dismissNotificationAsync`                   | ✅ Supported            |                                                                                                       |                |
+| `getPresentedNotificationsAsync`                                                 | ✅ Supported            |                                                                                                       |                |
+| Manage notification channels                                                     | 🔍 Not tested yet       |                                                                                                       |                |
+| `setNotificationCategoriesAsync` <br> `getNotificationCategoriesAsync`           | ✅ Supported            | Registration, replacement and clearing verified on Quest 3. Interactive action display is unverified. |                |
+| `clearLastNotificationResponse` <br> `clearLastNotificationResponseAsync`        | ✅ Supported            |                                                                                                       |                |
+| `getLastNotificationResponse` <br> `getLastNotificationResponseAsync`            | ✅ Supported            |                                                                                                       |                |
+| `unregisterForNotificationsAsync`                                                | ❌ Not supported        |                                                                                                       |                |
 
 ## Version compatibility
 
@@ -96,6 +103,7 @@ Our goal is to align the version numbers of `expo-horizon-notifications` and `ex
 
 | `expo-horizon-notifications` | `expo-notifications` | Expo SDK Version |
 | ---------------------------- | -------------------- | ---------------- |
+| 59.0.0                       | 59.0.3               | 59               |
 | 58.1.0                       | 58.1.10              | 58               |
 | 58.0.1                       | 58.1.7               | 58               |
 | 58.0.0                       | 58.1.7               | 58               |

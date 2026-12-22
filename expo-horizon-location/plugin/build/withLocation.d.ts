@@ -20,19 +20,19 @@ export declare function setForegroundServiceIconAsync(projectRoot: string, icon:
 export type Props = {
     /**
      * A string to set the `NSLocationAlwaysAndWhenInUseUsageDescription` permission message.
-     * @default "Allow $(PRODUCT_NAME) to use your location"
+     * @default "Allow $(PRODUCT_NAME) to access your location"
      * @platform ios
      */
     locationAlwaysAndWhenInUsePermission?: string | false;
     /**
      * A string to set the `NSLocationAlwaysUsageDescription` permission message.
-     * @default "Allow $(PRODUCT_NAME) to use your location"
+     * @default "Allow $(PRODUCT_NAME) to access your location"
      * @platform ios
      */
     locationAlwaysPermission?: string | false;
     /**
      * A string to set the `NSLocationWhenInUseUsageDescription` permission message.
-     * @default "Allow $(PRODUCT_NAME) to use your location"
+     * @default "Allow $(PRODUCT_NAME) to access your location"
      * @platform ios
      */
     locationWhenInUsePermission?: string | false;
@@ -40,8 +40,12 @@ export type Props = {
      * A string to set the `NSMotionUsageDescription` permission message shown when
      * `getMotionActivityAsync` or `watchMotionActivityAsync` is called for the first time.
      * Set to `false` to disable the motion activity feature: the key is removed from `Info.plist`,
-     * the CoreMotion features are excluded from the iOS build, motion permission methods resolve
-     * with a denied response, and calling motion activity APIs throws an exception.
+     * and the app does not include the `ExpoLocationMotionActivity` pod or SwiftPM product, so
+     * expo-location does not link CoreMotion. Other packages, such as expo-sensors, can still link it.
+     * Motion permission methods resolve with a denied response, and the motion activity methods
+     * throw an exception. `stopMotionActivityUpdatesAsync` and `hasStartedMotionActivityUpdatesAsync`
+     * still work, so you can stop a saved background task. Run `npx expo prebuild` after you change
+     * this option.
      * @default "Allow $(PRODUCT_NAME) to detect your current motion activity"
      * @platform ios
      */
@@ -90,6 +94,14 @@ export type Props = {
      * @platform android
      */
     isAndroidMotionActivityEnabled?: boolean;
+    /**
+     * Whether to enable the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_HEALTH` permissions,
+     * required to run motion activity updates through a foreground service (the `foregroundService`
+     * option of `startMotionActivityUpdatesAsync`).
+     * @default false
+     * @platform android
+     */
+    isAndroidMotionActivityForegroundServiceEnabled?: boolean;
     /**
      * Local path to an image for the foreground service icon. Should be a 96x96 all-white PNG with transparency.
      * @platform android

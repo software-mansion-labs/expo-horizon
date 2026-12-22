@@ -1,5 +1,5 @@
 import { type PermissionResponse } from 'expo';
-import type { LocationLastKnownOptions, LocationObject, LocationOptions } from './Location.types';
+import type { LocationHeadingOptions, LocationLastKnownOptions, LocationObject, LocationOptions } from './Location.types';
 declare const _default: {
     getProviderStatusAsync(): Promise<{
         locationServicesEnabled: boolean;
@@ -7,7 +7,7 @@ declare const _default: {
     getLastKnownPositionAsync(options?: LocationLastKnownOptions): Promise<LocationObject | null>;
     getCurrentPositionAsync(options: LocationOptions): Promise<LocationObject>;
     removeWatchAsync(watchId: number): Promise<void>;
-    watchDeviceHeading(_headingId: number): Promise<void>;
+    watchDeviceHeading(_headingId: number, _options?: LocationHeadingOptions): Promise<void>;
     hasServicesEnabledAsync(): Promise<boolean>;
     geocodeAsync(): Promise<any[]>;
     reverseGeocodeAsync(): Promise<any[]>;

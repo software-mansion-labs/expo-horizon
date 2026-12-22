@@ -64,6 +64,12 @@ it('keeps mobile permissions and backup settings while restricting the Quest ove
       'tools:node': 'remove',
     },
   });
+  expect(manifest['uses-permission']).toContainEqual({
+    $: {
+      'android:name': 'com.google.android.gms.permission.ACTIVITY_RECOGNITION',
+      'tools:node': 'remove',
+    },
+  });
   expect(manifest['uses-permission']).not.toContainEqual(
     expect.objectContaining({
       $: expect.objectContaining({ 'android:name': 'android.permission.ACCESS_FINE_LOCATION' }),

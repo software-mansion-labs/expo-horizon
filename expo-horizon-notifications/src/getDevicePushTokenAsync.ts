@@ -1,8 +1,8 @@
-import { UnavailabilityError, Platform } from 'expo';
-import ExpoHorizonCore from 'expo-horizon-core';
+import { UnavailabilityError } from 'expo';
 
 import PushTokenManager from './PushTokenManager';
 import type { DevicePushToken } from './Tokens.types';
+import { getDevicePushTokenType } from './utils/getDevicePushTokenType';
 import { warnOfExpoGoPushUsage } from './warnOfExpoGoPushUsage';
 
 let nativeTokenPromise: Promise<string> | null = null;
@@ -26,10 +26,5 @@ export async function getDevicePushTokenAsync(): Promise<DevicePushToken> {
   }
   const devicePushToken = await nativeTokenPromise;
 
-  if (ExpoHorizonCore.isHorizonDevice) {
-    return { type: 'horizon', data: devicePushToken };
-  }
-
-  // @ts-ignore: TS thinks Platform.OS could be anything and can't decide what type is it
-  return { type: Platform.OS, data: devicePushToken };
+  return { type: getDevicePushTokenType(), data: devicePushToken };
 }

@@ -1,4 +1,4 @@
-import type { PermissionResponse } from 'expo';
+import type { PermissionHookOptions, PermissionResponse } from 'expo';
 import type { LocationPermissionResponse, RequestPermissionsOptions } from '../types';
 /**
  * Checks the foreground location permission without asking the user.
@@ -35,7 +35,7 @@ export declare function getBackgroundPermissions(): Promise<LocationPermissionRe
  *
  * See [Request the background permission](#request-the-background-permission).
  *
- * @param options The accuracy to ask for
+ * @param options The accuracy to ask for.
  * @return A promise that resolves to the permission after the user answered.
  */
 export declare function requestBackgroundPermissions(options?: RequestPermissionsOptions): Promise<LocationPermissionResponse>;
@@ -59,7 +59,8 @@ export declare function getNotificationPermissions(): Promise<PermissionResponse
 export declare function requestNotificationPermissions(): Promise<PermissionResponse>;
 /**
  * Checks or requests the foreground location permission from a component.
- * See [Request the precise location](#request-the-precise-location).
+ * See [Request the precise location](#request-the-precise-location) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -70,10 +71,11 @@ export declare function requestNotificationPermissions(): Promise<PermissionResp
  * }
  * ```
  */
-export declare const useForegroundLocationPermissions: (options?: import("expo-modules-core").PermissionHookOptions<RequestPermissionsOptions> | undefined) => [LocationPermissionResponse | null, () => Promise<LocationPermissionResponse>, () => Promise<LocationPermissionResponse>];
+export declare const useForegroundLocationPermissions: (options?: PermissionHookOptions<RequestPermissionsOptions> | undefined) => [LocationPermissionResponse | null, () => Promise<LocationPermissionResponse>, () => Promise<LocationPermissionResponse>];
 /**
  * Checks or requests the background location permission from a component.
- * See [Request the background permission](#request-the-background-permission).
+ * See [Request the background permission](#request-the-background-permission) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -88,10 +90,22 @@ export declare const useForegroundLocationPermissions: (options?: import("expo-m
  * }
  * ```
  */
-export declare const useBackgroundLocationPermissions: (options?: import("expo-modules-core").PermissionHookOptions<RequestPermissionsOptions> | undefined) => [LocationPermissionResponse | null, () => Promise<LocationPermissionResponse>, () => Promise<LocationPermissionResponse>];
+export declare const useBackgroundLocationPermissions: (options?: PermissionHookOptions<RequestPermissionsOptions> | undefined) => [LocationPermissionResponse | null, () => Promise<LocationPermissionResponse>, () => Promise<LocationPermissionResponse>];
 /**
- * Checks or requests the permission for posting notifications.
+ * Checks or requests the permission for posting notifications from a component.
+ * See [Check permissions from a component](#check-permissions-from-a-component).
+ *
+ * @example
+ * ```tsx
+ * const [permission, requestPermission] = useNotificationPermissions();
+ *
+ * if (!permission?.granted) {
+ *   return <Button title="Allow notifications" onPress={requestPermission} />;
+ * }
+ * ```
  * @platform android
  */
-export declare const useNotificationPermissions: (options?: import("expo-modules-core").PermissionHookOptions<object> | undefined) => [PermissionResponse | null, () => Promise<PermissionResponse>, () => Promise<PermissionResponse>];
+export declare function useNotificationPermissions(options?: PermissionHookOptions<object>): ReturnType<typeof createNotificationPermissionHook>;
+declare const createNotificationPermissionHook: (options?: PermissionHookOptions<object> | undefined) => [PermissionResponse | null, () => Promise<PermissionResponse>, () => Promise<PermissionResponse>];
+export {};
 //# sourceMappingURL=Permissions.d.ts.map

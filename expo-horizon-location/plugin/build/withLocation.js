@@ -11,6 +11,7 @@ const LOCATION_USAGE = 'Allow $(PRODUCT_NAME) to access your location';
 const MOTION_USAGE = 'Allow $(PRODUCT_NAME) to detect your current motion activity';
 const FULL_ACCURACY_USAGE = 'Allow $(PRODUCT_NAME) to access your precise location';
 exports.FULL_ACCURACY_PURPOSE_KEY = 'ExpoLocationFullAccuracy';
+const MOTION_ACTIVITY_ENABLED_KEY = 'ExpoLocation_motionActivityEnabled';
 exports.ANDROID_RES_PATH = 'android/app/src/main/res/';
 exports.dpiValues = {
     mdpi: { folderName: 'mipmap-mdpi', scale: 1 },
@@ -119,7 +120,7 @@ const withReducedAccuracyDefault = (config) => {
         return config;
     });
 };
-const withLocation = (config, { locationAlwaysAndWhenInUsePermission, locationAlwaysPermission, locationWhenInUsePermission, motionUsagePermission, locationFullAccuracyPermission, isIosReducedAccuracyByDefault, isIosBackgroundLocationEnabled, isAndroidBackgroundLocationEnabled, isAndroidForegroundServiceEnabled, isAndroidMotionActivityEnabled, androidForegroundServiceIcon, } = {}) => {
+const withLocation = (config, { locationAlwaysAndWhenInUsePermission, locationAlwaysPermission, locationWhenInUsePermission, motionUsagePermission, locationFullAccuracyPermission, isIosReducedAccuracyByDefault, isIosBackgroundLocationEnabled, isAndroidBackgroundLocationEnabled, isAndroidForegroundServiceEnabled, isAndroidMotionActivityEnabled, isAndroidMotionActivityForegroundServiceEnabled, androidForegroundServiceIcon, } = {}) => {
     if (isIosBackgroundLocationEnabled) {
         config = withBackgroundLocation(config);
     }
@@ -130,6 +131,10 @@ const withLocation = (config, { locationAlwaysAndWhenInUsePermission, locationAl
         else {
             delete config.modResults['expo.location.motionActivityEnabled'];
         }
+        return config;
+    });
+    config = (0, config_plugins_1.withInfoPlist)(config, (config) => {
+        config.modResults[MOTION_ACTIVITY_ENABLED_KEY] = motionUsagePermission !== false;
         return config;
     });
     if (locationFullAccuracyPermission !== false) {
@@ -162,8 +167,6 @@ const withLocation = (config, { locationAlwaysAndWhenInUsePermission, locationAl
         'android.permission.ACCESS_COARSE_LOCATION',
         'android.permission.ACCESS_FINE_LOCATION',
         // These permissions are optional, and not listed in the library AndroidManifest.xml
-        // Note: permissions prohibited on the Meta Horizon Store (e.g. ACCESS_BACKGROUND_LOCATION,
-        // ACTIVITY_RECOGNITION) are stripped from the `quest` flavor manifest by `expo-horizon-core`.
         isAndroidBackgroundLocationEnabled && 'android.permission.ACCESS_BACKGROUND_LOCATION',
         isAndroidBackgroundLocationEnabled && 'android.permission.RECEIVE_BOOT_COMPLETED',
         enableAndroidForegroundService && 'android.permission.FOREGROUND_SERVICE',
@@ -171,6 +174,9 @@ const withLocation = (config, { locationAlwaysAndWhenInUsePermission, locationAl
         enableAndroidForegroundService && 'android.permission.POST_NOTIFICATIONS',
         isAndroidMotionActivityEnabled && 'android.permission.ACTIVITY_RECOGNITION',
         isAndroidMotionActivityEnabled && 'com.google.android.gms.permission.ACTIVITY_RECOGNITION',
+        isAndroidMotionActivityForegroundServiceEnabled && 'android.permission.FOREGROUND_SERVICE',
+        isAndroidMotionActivityForegroundServiceEnabled &&
+            'android.permission.FOREGROUND_SERVICE_HEALTH',
     ].filter(Boolean));
 };
 exports.default = (0, config_plugins_1.createRunOncePlugin)(withLocation, pkg.name, pkg.version);

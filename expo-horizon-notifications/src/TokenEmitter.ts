@@ -1,7 +1,8 @@
-import { type EventSubscription, Platform } from 'expo';
+import type { EventSubscription } from 'expo';
 
 import PushTokenManager from './PushTokenManager';
 import type { DevicePushToken } from './Tokens.types';
+import { getDevicePushTokenType } from './utils/getDevicePushTokenType';
 import { warnOfExpoGoPushUsage } from './warnOfExpoGoPushUsage';
 
 /**
@@ -42,7 +43,10 @@ const newTokenEventName = 'onDevicePushToken';
  */
 export function addPushTokenListener(listener: PushTokenListener): EventSubscription {
   warnOfExpoGoPushUsage();
-  return PushTokenManager.addListener(newTokenEventName, ({ devicePushToken }) =>
-    listener({ data: devicePushToken, type: Platform.OS })
-  );
+  let lastToken: string | undefined;
+  return PushTokenManager.addListener(newTokenEventName, ({ devicePushToken }) => {
+    if (devicePushToken === lastToken) return;
+    lastToken = devicePushToken;
+    listener({ data: devicePushToken, type: getDevicePushTokenType() });
+  });
 }

@@ -1,2 +1,2 @@
-export { NativeLocationModuleNext, NativeLocationProvider, NativePositionWatchHandle, NativeLocationUpdatesHandle, NativeBackgroundSession, } from './NativeLocationModuleNext';
+export { NativeLocationModuleNext, NativeLocationProvider, NativePositionWatchHandle, NativeLocationUpdatesHandle, NativeBackgroundSession, NativeGeofencingHandle, } from './NativeLocationModuleNext';
 //# sourceMappingURL=index.js.map

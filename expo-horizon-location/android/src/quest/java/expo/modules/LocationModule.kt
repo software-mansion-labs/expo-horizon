@@ -25,6 +25,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.location.records.GeocodeResponse
 import expo.modules.location.records.GeofencingOptions
+import expo.modules.location.records.HeadingOptions
+import expo.modules.location.records.MotionActivityTaskOptions
 import expo.modules.location.records.LocationLastKnownOptions
 import expo.modules.location.records.LocationOptions
 import expo.modules.location.records.LocationProviderStatus
@@ -41,8 +43,8 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
 class LocationModule : Module(), ActivityEventListener {
-  private val mLocationCallbacks = HashMap<Int, LocationListener>()
-  private val mLocationRequests = HashMap<Int, LocationRequest>()
+  private class LocationWatch(val request: LocationRequest, val listener: LocationListener)
+  private val mLocationWatches = HashMap<Int, LocationWatch>()
   private var mPendingLocationRequests = ArrayList<LocationActivityResultListener>()
   private lateinit var mContext: Context
   private lateinit var mUIManager: UIManager
@@ -135,7 +137,7 @@ class LocationModule : Module(), ActivityEventListener {
 
     // Heading needs orientation sensors via Android's SensorManager, which Horizon OS does not
     // expose to 2D panel apps (raw IMU/pose is only available through Meta's XR SDK). Stubbed.
-    AsyncFunction("watchDeviceHeading") { _: Int, promise: Promise ->
+    AsyncFunction("watchDeviceHeading") { _: Int, _: HeadingOptions, promise: Promise ->
       if (Utilities.isHorizonDevice()) {
         promise.reject(QuestFeatureUnavailableException())
         return@AsyncFunction
@@ -153,6 +155,14 @@ class LocationModule : Module(), ActivityEventListener {
       promise.reject(QuestBuildVariantException())
       return@AsyncFunction
     }
+
+    AsyncFunction<Unit, String, MotionActivityTaskOptions>("startMotionActivityUpdatesAsync") { _: String, _: MotionActivityTaskOptions ->
+      throw QuestFeatureUnavailableException("Background motion activity is unavailable on Meta Quest.")
+    }
+
+    // No motion task can be active in this flavor. Cleanup is safe on every platform.
+    AsyncFunction("stopMotionActivityUpdatesAsync") { _: String -> Unit }
+    AsyncFunction("hasStartedMotionActivityUpdatesAsync") { _: String -> false }
 
     // Resolve as denied instead of throwing so the JS permission hooks degrade gracefully.
     AsyncFunction("getMotionActivityPermissionsAsync") {
@@ -451,8 +461,9 @@ class LocationModule : Module(), ActivityEventListener {
 
     if (requestId != null) {
       // Save location callback and request so we will be able to pause/resume receiving updates.
-      mLocationCallbacks[requestId] = locationListener
-      mLocationRequests[requestId] = locationRequest
+      synchronized(mLocationWatches) {
+        mLocationWatches[requestId] = LocationWatch(locationRequest, locationListener)
+      }
     }
 
     try {
@@ -521,14 +532,13 @@ class LocationModule : Module(), ActivityEventListener {
     sendEvent(LOCATION_EVENT_NAME, responseBundle)
   }
 
-  private fun stopWatching() {
-    for (requestId in mLocationCallbacks.keys) {
-      pauseLocationUpdatesForRequest(requestId)
+  private fun stopWatching() = synchronized(mLocationWatches) {
+    for (watch in mLocationWatches.values) {
+      pauseLocationUpdates(watch.listener)
     }
   }
 
-  private fun pauseLocationUpdatesForRequest(requestId: Int) {
-    val locationListener = mLocationCallbacks[requestId] ?: return
+  private fun pauseLocationUpdates(locationListener: LocationListener) {
     try {
       mLocationManager.removeUpdates(locationListener)
     } catch (e: SecurityException) {
@@ -537,15 +547,15 @@ class LocationModule : Module(), ActivityEventListener {
   }
 
   private fun removeLocationUpdatesForRequest(requestId: Int) {
-    pauseLocationUpdatesForRequest(requestId)
-    mLocationCallbacks.remove(requestId)
-    mLocationRequests.remove(requestId)
+    synchronized(mLocationWatches) {
+      mLocationWatches.remove(requestId)?.let { pauseLocationUpdates(it.listener) }
+    }
   }
 
-  private fun resumeLocationUpdates() {
-    for (requestId in mLocationCallbacks.keys) {
-      val locationListener = mLocationCallbacks[requestId] ?: return
-      val locationRequest = mLocationRequests[requestId] ?: return
+  private fun resumeLocationUpdates() = synchronized(mLocationWatches) {
+    for (watch in mLocationWatches.values) {
+      val locationListener = watch.listener
+      val locationRequest = watch.request
       try {
         val provider = LocationHelpers.mapPriorityToProvider(locationRequest.priority)
 

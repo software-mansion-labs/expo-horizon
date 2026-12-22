@@ -1,5 +1,4 @@
-import { Platform, UnavailabilityError } from 'expo';
-import { createPermissionHook } from 'expo-modules-core';
+import { PermissionStatus, Platform, UnavailabilityError, createPermissionHook } from 'expo';
 import { NativeLocationModuleNext } from '../native';
 /**
  * Checks the foreground location permission without asking the user.
@@ -42,7 +41,7 @@ export async function getBackgroundPermissions() {
  *
  * See [Request the background permission](#request-the-background-permission).
  *
- * @param options The accuracy to ask for
+ * @param options The accuracy to ask for.
  * @return A promise that resolves to the permission after the user answered.
  */
 export async function requestBackgroundPermissions(options) {
@@ -78,7 +77,8 @@ export async function requestNotificationPermissions() {
 }
 /**
  * Checks or requests the foreground location permission from a component.
- * See [Request the precise location](#request-the-precise-location).
+ * See [Request the precise location](#request-the-precise-location) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -95,7 +95,8 @@ export const useForegroundLocationPermissions = createPermissionHook({
 });
 /**
  * Checks or requests the background location permission from a component.
- * See [Request the background permission](#request-the-background-permission).
+ * See [Request the background permission](#request-the-background-permission) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -115,11 +116,38 @@ export const useBackgroundLocationPermissions = createPermissionHook({
     requestMethod: requestBackgroundPermissions,
 });
 /**
- * Checks or requests the permission for posting notifications.
+ * Checks or requests the permission for posting notifications from a component.
+ * See [Check permissions from a component](#check-permissions-from-a-component).
+ *
+ * @example
+ * ```tsx
+ * const [permission, requestPermission] = useNotificationPermissions();
+ *
+ * if (!permission?.granted) {
+ *   return <Button title="Allow notifications" onPress={requestPermission} />;
+ * }
+ * ```
  * @platform android
  */
-export const useNotificationPermissions = createPermissionHook({
+export function useNotificationPermissions(options) {
+    if (Platform.OS !== 'android') {
+        return [UNAVAILABLE_RESPONSE, getUnavailableResponse, getUnavailableResponse];
+    }
+    return createNotificationPermissionHook(options);
+}
+const createNotificationPermissionHook = createPermissionHook({
     getMethod: getNotificationPermissions,
     requestMethod: requestNotificationPermissions,
 });
+// Module-level so the hook returns the same references on every render;
+// a new object each time would re-run effects that depend on it.
+const UNAVAILABLE_RESPONSE = {
+    canAskAgain: false,
+    expires: 'never',
+    granted: false,
+    status: PermissionStatus.DENIED,
+};
+async function getUnavailableResponse() {
+    return UNAVAILABLE_RESPONSE;
+}
 //# sourceMappingURL=Permissions.js.map

@@ -18,6 +18,7 @@ const MOTION_USAGE = 'Allow $(PRODUCT_NAME) to detect your current motion activi
 const FULL_ACCURACY_USAGE = 'Allow $(PRODUCT_NAME) to access your precise location';
 
 export const FULL_ACCURACY_PURPOSE_KEY = 'ExpoLocationFullAccuracy';
+const MOTION_ACTIVITY_ENABLED_KEY = 'ExpoLocation_motionActivityEnabled';
 
 type DPIString = 'mdpi' | 'hdpi' | 'xhdpi' | 'xxhdpi' | 'xxxhdpi';
 type dpiMap = Record<DPIString, { folderName: string; scale: number }>;
@@ -164,19 +165,19 @@ const withReducedAccuracyDefault: ConfigPlugin = (config) => {
 export type Props = {
   /**
    * A string to set the `NSLocationAlwaysAndWhenInUseUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationAlwaysAndWhenInUsePermission?: string | false;
   /**
    * A string to set the `NSLocationAlwaysUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationAlwaysPermission?: string | false;
   /**
    * A string to set the `NSLocationWhenInUseUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationWhenInUsePermission?: string | false;
@@ -184,8 +185,12 @@ export type Props = {
    * A string to set the `NSMotionUsageDescription` permission message shown when
    * `getMotionActivityAsync` or `watchMotionActivityAsync` is called for the first time.
    * Set to `false` to disable the motion activity feature: the key is removed from `Info.plist`,
-   * the CoreMotion features are excluded from the iOS build, motion permission methods resolve
-   * with a denied response, and calling motion activity APIs throws an exception.
+   * and the app does not include the `ExpoLocationMotionActivity` pod or SwiftPM product, so
+   * expo-location does not link CoreMotion. Other packages, such as expo-sensors, can still link it.
+   * Motion permission methods resolve with a denied response, and the motion activity methods
+   * throw an exception. `stopMotionActivityUpdatesAsync` and `hasStartedMotionActivityUpdatesAsync`
+   * still work, so you can stop a saved background task. Run `npx expo prebuild` after you change
+   * this option.
    * @default "Allow $(PRODUCT_NAME) to detect your current motion activity"
    * @platform ios
    */
@@ -235,6 +240,14 @@ export type Props = {
    */
   isAndroidMotionActivityEnabled?: boolean;
   /**
+   * Whether to enable the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_HEALTH` permissions,
+   * required to run motion activity updates through a foreground service (the `foregroundService`
+   * option of `startMotionActivityUpdatesAsync`).
+   * @default false
+   * @platform android
+   */
+  isAndroidMotionActivityForegroundServiceEnabled?: boolean;
+  /**
    * Local path to an image for the foreground service icon. Should be a 96x96 all-white PNG with transparency.
    * @platform android
    */
@@ -254,6 +267,7 @@ const withLocation: ConfigPlugin<Props | void> = (
     isAndroidBackgroundLocationEnabled,
     isAndroidForegroundServiceEnabled,
     isAndroidMotionActivityEnabled,
+    isAndroidMotionActivityForegroundServiceEnabled,
     androidForegroundServiceIcon,
   } = {}
 ) => {
@@ -267,6 +281,11 @@ const withLocation: ConfigPlugin<Props | void> = (
     } else {
       delete config.modResults['expo.location.motionActivityEnabled'];
     }
+    return config;
+  });
+
+  config = withInfoPlist(config, (config) => {
+    config.modResults[MOTION_ACTIVITY_ENABLED_KEY] = motionUsagePermission !== false;
     return config;
   });
 
@@ -311,8 +330,6 @@ const withLocation: ConfigPlugin<Props | void> = (
       'android.permission.ACCESS_COARSE_LOCATION',
       'android.permission.ACCESS_FINE_LOCATION',
       // These permissions are optional, and not listed in the library AndroidManifest.xml
-      // Note: permissions prohibited on the Meta Horizon Store (e.g. ACCESS_BACKGROUND_LOCATION,
-      // ACTIVITY_RECOGNITION) are stripped from the `quest` flavor manifest by `expo-horizon-core`.
       isAndroidBackgroundLocationEnabled && 'android.permission.ACCESS_BACKGROUND_LOCATION',
       isAndroidBackgroundLocationEnabled && 'android.permission.RECEIVE_BOOT_COMPLETED',
       enableAndroidForegroundService && 'android.permission.FOREGROUND_SERVICE',
@@ -320,6 +337,9 @@ const withLocation: ConfigPlugin<Props | void> = (
       enableAndroidForegroundService && 'android.permission.POST_NOTIFICATIONS',
       isAndroidMotionActivityEnabled && 'android.permission.ACTIVITY_RECOGNITION',
       isAndroidMotionActivityEnabled && 'com.google.android.gms.permission.ACTIVITY_RECOGNITION',
+      isAndroidMotionActivityForegroundServiceEnabled && 'android.permission.FOREGROUND_SERVICE',
+      isAndroidMotionActivityForegroundServiceEnabled &&
+        'android.permission.FOREGROUND_SERVICE_HEALTH',
     ].filter(Boolean) as string[]
   );
 };

@@ -1,3 +1,4 @@
+import { Platform, UnavailabilityError } from 'expo';
 import { NativeBackgroundSession } from '../native';
 /**
  * Starts the foreground service that keeps location updates flowing while the app is in the
@@ -11,7 +12,8 @@ import { NativeBackgroundSession } from '../native';
  * The service keeps the `options` and restarts when the app is closed and reopened. Omitting
  * `options` uses the persisted configuration, or the default one if unset.
  *
- * Does nothing on Android 7 and earlier, where background location is never throttled.
+ * Does nothing on Android 7 and earlier, where background location is never throttled. Does
+ * nothing on iOS, which has no foreground service.
  *
  * A missing `POST_NOTIFICATIONS` permission is not an error. The service still runs, but its
  * notification does not appear in the notification drawer.
@@ -26,16 +28,22 @@ import { NativeBackgroundSession } from '../native';
  * @platform android
  */
 export async function ensureBackgroundSessionStarted(options) {
+    if (Platform.OS === 'ios') {
+        return;
+    }
     await NativeBackgroundSession.ensureStarted(options);
 }
 /**
- * Stops the foreground service and clears the persisted configuration.
+ * Stops the foreground service and clears the persisted configuration. Does nothing on iOS.
  *
  * See [Start a background session](#start-a-background-session).
  *
  * @platform android
  */
 export async function stopBackgroundSession() {
+    if (Platform.OS === 'ios') {
+        return;
+    }
     await NativeBackgroundSession.stop();
 }
 /**
@@ -46,6 +54,9 @@ export async function stopBackgroundSession() {
  * @platform android
  */
 export function getBackgroundSessionStatus() {
+    if (Platform.OS !== 'android') {
+        throw new UnavailabilityError('expo-location', 'getBackgroundSessionStatus');
+    }
     return NativeBackgroundSession.status();
 }
 //# sourceMappingURL=BackgroundSession.js.map

@@ -18,6 +18,7 @@ function geolocationPositionToJSON(position) {
             latitude: coords.latitude,
             longitude: coords.longitude,
             altitude: coords.altitude,
+            mslAltitude: null,
             accuracy: coords.accuracy,
             altitudeAccuracy: coords.altitudeAccuracy,
             heading: coords.heading,
@@ -127,7 +128,7 @@ export default {
     async removeWatchAsync(watchId) {
         navigator.geolocation.clearWatch(watchId);
     },
-    async watchDeviceHeading(_headingId) {
+    async watchDeviceHeading(_headingId, _options) {
         console.warn('Location.watchDeviceHeading: is not supported on web');
     },
     async hasServicesEnabledAsync() {

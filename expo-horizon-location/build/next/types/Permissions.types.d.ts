@@ -1,4 +1,7 @@
 import type { PermissionResponse } from 'expo';
+/**
+ * When the app can read the location, reported by `scope` of a `LocationPermissionResponse`.
+ */
 export declare enum LocationScope {
     /**
      * On Android, `ACCESS_BACKGROUND_LOCATION` is granted.
@@ -18,6 +21,10 @@ export declare enum LocationScope {
      */
     NOT_GRANTED = "notGranted"
 }
+/**
+ * Whether the app receives the precise or an approximate location, reported by `accuracy` of a
+ * `LocationPermissionResponse`.
+ */
 export declare enum LocationAccuracy {
     /**
      * The app receives the precise location.
